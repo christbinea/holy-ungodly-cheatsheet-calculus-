@@ -5,7 +5,7 @@ import { transform } from 'esbuild';
 const rootDir = process.cwd();
 const distDir = path.join(rootDir, 'dist');
 const assetsDir = path.join(distDir, 'assets');
-const outDir = path.join(rootDir, 'root');
+const outDir = path.join(rootDir, 'docs');
 const outFile = path.join(outDir, 'index.html');
 
 if (!fs.existsSync(distDir) || !fs.existsSync(assetsDir)) {
@@ -63,7 +63,7 @@ const minifiedJs = (
     format: 'esm',
     target: 'es2022',
   })
-).code.replace(/<\/script>/gi, '<\\/script>');
+).code.replace(/<\/script/gi, '<\\/script');
 
 // Replace external stylesheet & module script tags with inline equivalents
 let standaloneHtml = distHtml;
@@ -82,8 +82,9 @@ standaloneHtml = standaloneHtml
 
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(outFile, standaloneHtml, 'utf8');
+fs.writeFileSync(path.join(outDir, '.nojekyll'), '', 'utf8');
 
 const sizeKb = (Buffer.byteLength(standaloneHtml, 'utf8') / 1024).toFixed(1);
 console.log(
-  `Built root/index.html (${sizeKb} KB, ${inlinedFontCount} KaTeX WOFF2 fonts inlined, zero external local assets).`
+  `Built docs/index.html (${sizeKb} KB, ${inlinedFontCount} KaTeX WOFF2 fonts inlined, zero external local assets).`
 );
