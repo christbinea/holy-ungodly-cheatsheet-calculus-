@@ -5,7 +5,7 @@ import { transform } from 'esbuild';
 const rootDir = process.cwd();
 const distDir = path.join(rootDir, 'dist');
 const assetsDir = path.join(distDir, 'assets');
-const outDir = path.join(rootDir, 'standalone');
+const outDir = path.join(rootDir, 'root');
 const outFile = path.join(outDir, 'index.html');
 
 if (!fs.existsSync(distDir) || !fs.existsSync(assetsDir)) {
@@ -85,5 +85,5 @@ fs.writeFileSync(outFile, standaloneHtml, 'utf8');
 
 const sizeKb = (Buffer.byteLength(standaloneHtml, 'utf8') / 1024).toFixed(1);
 console.log(
-  `Built standalone/index.html (${sizeKb} KB, ${inlinedFontCount} KaTeX WOFF2 fonts inlined, zero external local assets).`
+  `Built root/index.html (${sizeKb} KB, ${inlinedFontCount} KaTeX WOFF2 fonts inlined, zero external local assets).`
 );
