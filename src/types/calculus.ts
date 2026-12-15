@@ -42,6 +42,29 @@ export interface ClassificationRow {
   actionText: string;
 }
 
+export interface LookupFormulaRow {
+  /** Globally unique stable ID used for per-formula bookmarking */
+  id: string;
+  /** Optional group header label to organize related formulas inside the table */
+  group?: string;
+  /** Optional short row title (e.g. "Tipe C1 — Pangkat csc Genap") */
+  label?: string;
+  /** Column 1 math expression in LaTeX */
+  inputLatex: string;
+  /** Column 2 math result / rule in LaTeX */
+  outputLatex: string;
+  /** Column 3 concise condition or usage note (supports inline $...$ math) */
+  note?: string;
+}
+
+export interface LookupTable {
+  id: string;
+  title: string;
+  subtitle?: string;
+  headers: [string, string, string];
+  rows: LookupFormulaRow[];
+}
+
 export interface TopicEntry {
   id: string;
   code: string;
@@ -56,8 +79,10 @@ export interface TopicEntry {
   keywords: string[];
   /** Level 2: Concise recognition criteria */
   recognitionCues: string[];
-  /** Level 2: Core rules, sub-cases, or formula table */
+  /** Level 2: Core rules, sub-cases, or formula list (optional when lookupTables replaces it) */
   classifications: ClassificationRow[];
+  /** Level 2: Structured scannable lookup table(s) where each formula row can be saved */
+  lookupTables?: LookupTable[];
   /** Level 2: Optional exam trick / trap note */
   examTip?: string;
   /** Optional inline technical diagram rendered inside Level 2 */

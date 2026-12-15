@@ -1,4 +1,4 @@
-import type { PartId, TopicEntry, TriageOption } from '../types/calculus';
+import type { LookupFormulaRow, PartId, TopicEntry, TriageOption } from '../types/calculus';
 import { stripMathDelimiters } from './richMath';
 
 export type FilterScope = 'all' | PartId | 'saved';
@@ -7,6 +7,16 @@ export interface FilterCriteria {
   query: string;
   scope: FilterScope;
   savedIds: ReadonlySet<string>;
+}
+
+export interface IndexedLookupFormula {
+  row: LookupFormulaRow;
+  tableId: string;
+  tableTitle: string;
+  headers: [string, string, string];
+  topicId: string;
+  topicCode: string;
+  topicTitle: string;
 }
 
 /**
@@ -20,7 +30,7 @@ export function normalizeSearchText(input: string): string {
 }
 
 /**
- * Build searchable plain-text corpus for a single TopicEntry (covers Level 1, 2, and 3 content).
+ * Build searchable plain-text corpus for a single TopicEntry (covers Level 1, 2, lookup tables, and Level 3 content).
  */
 export function buildTopicSearchCorpus(topic: TopicEntry): string {
   const parts: string[] = [
@@ -38,6 +48,17 @@ export function buildTopicSearchCorpus(topic: TopicEntry): string {
       c.actionText,
       c.actionLatex ?? '',
     ]),
+    ...(topic.lookupTables ?? []).flatMap((tb) => [
+      tb.title,
+      tb.subtitle ?? '',
+      ...tb.rows.flatMap((r) => [
+        r.group ?? '',
+        r.label ?? '',
+        r.inputLatex,
+        r.outputLatex,
+        r.note ?? '',
+      ]),
+    ]),
     topic.examTip ?? '',
     ...topic.examples.flatMap((ex) => [
       ex.label,
@@ -47,6 +68,60 @@ export function buildTopicSearchCorpus(topic: TopicEntry): string {
     ]),
   ];
   return normalizeSearchText(parts.join(' '));
+}
+
+/**
+ * Collect every individual lookup table formula across all topics in editorial order.
+ */
+export function collectAllLookupFormulas(topics: readonly TopicEntry[]): IndexedLookupFormula[] {
+  const items: IndexedLookupFormula[] = [];
+  for (const topic of topics) {
+    if (!topic.lookupTables) continue;
+    for (const table of topic.lookupTables) {
+      for (const row of table.rows) {
+        items.push({
+          row,
+          tableId: table.id,
+          tableTitle: table.title,
+          headers: table.headers,
+          topicId: topic.id,
+          topicCode: topic.code,
+          topicTitle: topic.title,
+        });
+      }
+    }
+  }
+  return items;
+}
+
+/**
+ * Filter saved individual lookup formulas by search query (empty query returns all saved formulas in order).
+ */
+export function filterSavedFormulas(
+  allFormulas: readonly IndexedLookupFormula[],
+  savedFormulaIds: ReadonlySet<string>,
+  query: string
+): IndexedLookupFormula[] {
+  const normalizedQuery = normalizeSearchText(query);
+  const tokens = normalizedQuery.length > 0 ? normalizedQuery.split(' ') : [];
+
+  return allFormulas.filter((item) => {
+    if (!savedFormulaIds.has(item.row.id)) return false;
+    if (tokens.length === 0) return true;
+    const corpus = normalizeSearchText(
+      [
+        item.topicCode,
+        item.topicTitle,
+        item.tableTitle,
+        item.row.group ?? '',
+        item.row.label ?? '',
+        item.row.inputLatex,
+        item.row.outputLatex,
+        item.row.note ?? '',
+      ].join(' ')
+    );
+    return tokens.every((token) => corpus.includes(token));
+  });
 }
 
 /**
@@ -113,14 +188,14 @@ export function toggleSetItem(current: ReadonlySet<string>, id: string): Set<str
 /**
  * Safe parser for persisted bookmark IDs stored in localStorage.
  */
-export function parseSavedTopicIds(raw: string | null, validTopicIds: ReadonlySet<string>): Set<string> {
+export function parseSavedTopicIds(raw: string | null, validIds: ReadonlySet<string>): Set<string> {
   if (!raw) return new Set();
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return new Set();
     const cleaned = new Set<string>();
     for (const item of parsed) {
-      if (typeof item === 'string' && validTopicIds.has(item)) {
+      if (typeof item === 'string' && validIds.has(item)) {
         cleaned.add(item);
       }
     }

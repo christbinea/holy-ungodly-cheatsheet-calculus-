@@ -10,6 +10,7 @@ import {
   STEP_ACCORDION_TRANSITION,
 } from '../utils/motion';
 import { CalculusDiagram } from './CalculusDiagram';
+import { FormulaLookupTable } from './FormulaLookupTable';
 import { MathTex } from './MathTex';
 import { RichMathText } from './RichMathText';
 
@@ -19,8 +20,10 @@ interface TopicRowProps {
   isSaved: boolean;
   isHighlighted: boolean;
   expandedSteps: ReadonlySet<string>;
+  savedFormulas: ReadonlySet<string>;
   onToggleExpand: (topicId: string) => void;
   onToggleSave: (topicId: string) => void;
+  onToggleSaveFormula: (formulaId: string) => void;
   onToggleStep: (stepId: string) => void;
   onSetExampleSteps: (stepIds: string[], open: boolean) => void;
 }
@@ -31,8 +34,10 @@ export function TopicRow({
   isSaved,
   isHighlighted,
   expandedSteps,
+  savedFormulas,
   onToggleExpand,
   onToggleSave,
+  onToggleSaveFormula,
   onToggleStep,
   onSetExampleSteps,
 }: TopicRowProps) {
@@ -180,48 +185,64 @@ export function TopicRow({
                 </ol>
               </div>
 
-              {/* 2B. Klasifikasi & Rumus Inti (Hairline Spec Table) */}
-              <div className="space-y-2">
-                <h4 className="text-xs font-semibold tracking-wide text-[#575652]">
-                  Klasifikasi & Rumus Inti
-                </h4>
-                <div className="border border-[#E2E1DC] rounded-md bg-white divide-y divide-[#ECECE7] overflow-hidden">
-                  {topic.classifications.map((row, idx) => (
-                    <div
-                      key={idx}
-                      className="px-4 py-3 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-4 items-baseline"
-                    >
-                      <div className="md:col-span-3">
-                        <span className="text-[13px] font-semibold text-[#141413]">
-                          <RichMathText text={row.caseLabel} />
-                        </span>
-                        {row.conditionLatex && (
-                          <div className="text-xs text-[#575652] mt-1 max-w-full overflow-x-auto math-scroll">
-                            <MathTex math={row.conditionLatex} />
-                          </div>
-                        )}
-                        {row.conditionText && (
-                          <p className="text-xs text-[#575652] mt-0.5">
-                            <RichMathText text={row.conditionText} />
+              {/* 2B. Klasifikasi & Rumus Inti (when not superseded by Lookup Tables) */}
+              {topic.classifications.length > 0 && (
+                <div className="space-y-2">
+                  <h4 className="text-xs font-semibold tracking-wide text-[#575652]">
+                    Klasifikasi & Rumus Inti
+                  </h4>
+                  <div className="border border-[#E2E1DC] rounded-md bg-white divide-y divide-[#ECECE7] overflow-hidden">
+                    {topic.classifications.map((row, idx) => (
+                      <div
+                        key={idx}
+                        className="px-4 py-3 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-4 items-baseline"
+                      >
+                        <div className="md:col-span-3">
+                          <span className="text-[13px] font-semibold text-[#141413]">
+                            <RichMathText text={row.caseLabel} />
+                          </span>
+                          {row.conditionLatex && (
+                            <div className="text-xs text-[#575652] mt-1 max-w-full overflow-x-auto math-scroll">
+                              <MathTex math={row.conditionLatex} />
+                            </div>
+                          )}
+                          {row.conditionText && (
+                            <p className="text-xs text-[#575652] mt-0.5">
+                              <RichMathText text={row.conditionText} />
+                            </p>
+                          )}
+                        </div>
+                        <div className="md:col-span-4 min-w-0">
+                          {row.actionLatex && (
+                            <div className="text-[13px] text-[#141413] font-medium max-w-full overflow-x-auto math-scroll">
+                              <MathTex math={row.actionLatex} />
+                            </div>
+                          )}
+                        </div>
+                        <div className="md:col-span-5">
+                          <p className="text-[13px] text-[#4A4945] leading-relaxed">
+                            <RichMathText text={row.actionText} />
                           </p>
-                        )}
+                        </div>
                       </div>
-                      <div className="md:col-span-4 min-w-0">
-                        {row.actionLatex && (
-                          <div className="text-[13px] text-[#141413] font-medium max-w-full overflow-x-auto math-scroll">
-                            <MathTex math={row.actionLatex} />
-                          </div>
-                        )}
-                      </div>
-                      <div className="md:col-span-5">
-                        <p className="text-[13px] text-[#4A4945] leading-relaxed">
-                          <RichMathText text={row.actionText} />
-                        </p>
-                      </div>
-                    </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 2B-alt. Structured Scannable Formula Lookup Tables (Individually Saveable) */}
+              {topic.lookupTables && topic.lookupTables.length > 0 && (
+                <div className="space-y-5">
+                  {topic.lookupTables.map((table) => (
+                    <FormulaLookupTable
+                      key={table.id}
+                      table={table}
+                      savedFormulas={savedFormulas}
+                      onToggleSaveFormula={onToggleSaveFormula}
+                    />
                   ))}
                 </div>
-              </div>
+              )}
 
               {/* Optional Minimalist Geometric Diagram */}
               {topic.diagram && <CalculusDiagram kind={topic.diagram} />}

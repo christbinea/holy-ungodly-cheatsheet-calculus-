@@ -10,6 +10,7 @@ import {
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ALL_TOPICS, HANDBOOK_PARTS } from './data/integralHandbook';
 import type { PartId } from './types/calculus';
+import { SavedFormulasPanel } from './components/FormulaLookupTable';
 import { IndexRail } from './components/IndexRail';
 import { QuickFlowSection } from './components/QuickFlowSection';
 import { RichMathText } from './components/RichMathText';
@@ -17,6 +18,8 @@ import { TopBar } from './components/TopBar';
 import { TopicRow } from './components/TopicRow';
 import { TriageDrawer } from './components/TriageDrawer';
 import {
+  collectAllLookupFormulas,
+  filterSavedFormulas,
   filterTopics,
   getDisclosureSummary,
   groupTopicsByPart,
@@ -32,6 +35,7 @@ import {
 } from './utils/motion';
 
 const STORAGE_KEY = 'holy-cheatsheet-calculus:saved-topics:v1';
+const FORMULA_STORAGE_KEY = 'holy-cheatsheet-calculus:saved-formulas:v1';
 
 const PART_IDS = new Set<string>(HANDBOOK_PARTS.map((p) => p.id));
 
@@ -41,6 +45,11 @@ function isPartId(value: string): value is PartId {
 
 export default function App() {
   const validTopicIds = useMemo(() => new Set(ALL_TOPICS.map((t) => t.id)), []);
+  const allLookupFormulas = useMemo(() => collectAllLookupFormulas(ALL_TOPICS), []);
+  const validFormulaIds = useMemo(
+    () => new Set(allLookupFormulas.map((item) => item.row.id)),
+    [allLookupFormulas]
+  );
   const topicToPartMap = useMemo(() => {
     const map = new Map<string, PartId>();
     for (const topic of ALL_TOPICS) {
@@ -63,6 +72,13 @@ export default function App() {
       return new Set();
     }
   });
+  const [savedFormulas, setSavedFormulas] = useState<Set<string>>(() => {
+    try {
+      return parseSavedTopicIds(window.localStorage.getItem(FORMULA_STORAGE_KEY), validFormulaIds);
+    } catch {
+      return new Set();
+    }
+  });
   const [triageOpen, setTriageOpen] = useState(false);
   const [highlightedTopicId, setHighlightedTopicId] = useState<string | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
@@ -76,6 +92,15 @@ export default function App() {
     }
   }, [savedTopics]);
 
+  // Persist bookmarked individual formulas to localStorage
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(FORMULA_STORAGE_KEY, JSON.stringify([...savedFormulas]));
+    } catch {
+      // Ignore storage quota errors in restricted environments
+    }
+  }, [savedFormulas]);
+
   // Clear highlight timer on unmount
   useEffect(() => {
     return () => {
@@ -86,10 +111,16 @@ export default function App() {
   }, []);
 
   const isSearching = query.trim().length > 0;
+  const totalSavedCount = savedTopics.size + savedFormulas.size;
 
   const filteredTopics = useMemo(
     () => filterTopics(ALL_TOPICS, { query, scope, savedIds: savedTopics }),
     [query, scope, savedTopics]
+  );
+
+  const filteredSavedFormulas = useMemo(
+    () => filterSavedFormulas(allLookupFormulas, savedFormulas, query),
+    [allLookupFormulas, savedFormulas, query]
   );
 
   const groupedAllTopics = useMemo(() => groupTopicsByPart(ALL_TOPICS), []);
@@ -139,6 +170,10 @@ export default function App() {
 
   const handleToggleSave = (topicId: string) => {
     setSavedTopics((prev) => toggleSetItem(prev, topicId));
+  };
+
+  const handleToggleSaveFormula = (formulaId: string) => {
+    setSavedFormulas((prev) => toggleSetItem(prev, formulaId));
   };
 
   const handleToggleStep = (stepId: string) => {
@@ -267,7 +302,7 @@ export default function App() {
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Cari metode, ciri, atau simbol (mis. LIATE, akar, simetri, washer)…"
+                  placeholder="Cari rumus atau metode (mis. sin x, csc, LIATE)…"
                   className="w-full h-10 pl-9 pr-9 text-sm bg-white border border-[#DCDCD6] rounded-md text-[#141413] placeholder:text-[#8A8982] focus:outline-none focus:border-[#141413] focus:ring-2 focus:ring-[#141413]/10 transition-colors"
                 />
                 {query.length > 0 && (
@@ -327,7 +362,7 @@ export default function App() {
                       <Bookmark className="w-3 h-3" />
                       <span>Tersimpan</span>
                       <span className="font-mono text-[11px] tabular-nums opacity-75">
-                        ({savedTopics.size})
+                        ({totalSavedCount})
                       </span>
                     </span>
                   </button>
@@ -389,8 +424,18 @@ export default function App() {
                     className="mb-5 pb-3 border-b border-[#ECECE7] flex items-center justify-between gap-4 text-xs text-[#575652]"
                   >
                     <span className="tabular-nums">
-                      Menampilkan <strong className="text-[#141413]">{filteredTopics.length}</strong> dari {ALL_TOPICS.length} metode
-                      {query.trim() ? ` untuk "${query.trim()}"` : ''}
+                      {scope === 'saved' ? (
+                        <>
+                          Menampilkan <strong className="text-[#141413]">{filteredSavedFormulas.length}</strong> rumus &{' '}
+                          <strong className="text-[#141413]">{filteredTopics.length}</strong> topik tersimpan
+                          {query.trim() ? ` untuk "${query.trim()}"` : ''}
+                        </>
+                      ) : (
+                        <>
+                          Menampilkan <strong className="text-[#141413]">{filteredTopics.length}</strong> dari {ALL_TOPICS.length} metode
+                          {query.trim() ? ` untuk "${query.trim()}"` : ''}
+                        </>
+                      )}
                     </span>
                     <button
                       type="button"
@@ -406,8 +451,17 @@ export default function App() {
                 )}
               </AnimatePresence>
 
+              {/* Saved Individual Formulas Lookup Panel (shown inside Tersimpan scope) */}
+              {scope === 'saved' && filteredSavedFormulas.length > 0 && (
+                <SavedFormulasPanel
+                  items={filteredSavedFormulas}
+                  onToggleSaveFormula={handleToggleSaveFormula}
+                  onJumpToTopic={handleJumpToTopic}
+                />
+              )}
+
               {/* Empty State */}
-              {filteredTopics.length === 0 ? (
+              {filteredTopics.length === 0 && (scope !== 'saved' || filteredSavedFormulas.length === 0) ? (
                 <motion.div
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -416,13 +470,13 @@ export default function App() {
                 >
                   <p className="font-serif text-xl text-[#141413]">
                     {scope === 'saved' && query.trim() === ''
-                      ? 'Belum ada metode yang disimpan.'
-                      : 'Tidak ada metode yang cocok dengan pencarian ini.'}
+                      ? 'Belum ada rumus atau metode yang disimpan.'
+                      : 'Tidak ada rumus atau metode yang cocok dengan pencarian ini.'}
                   </p>
                   <p className="text-sm text-[#6B6A64] mt-1.5 max-w-md mx-auto">
                     {scope === 'saved' && query.trim() === ''
-                      ? 'Klik ikon pita simpan di ujung kanan baris metode mana saja untuk menandai materi yang ingin diulang.'
-                      : 'Coba kata kunci lain seperti "parsial", "akar", "mutlak", "simetri", atau gunakan tombol Cek Metode.'}
+                      ? 'Klik ikon pita simpan pada baris metode atau pada tiap baris rumus di tabel untuk menyusun lembar hafalan pribadimu.'
+                      : 'Coba kata kunci lain seperti "sin", "csc", "parsial", "akar", "simetri", atau gunakan tombol Cek Metode.'}
                   </p>
                   <div className="mt-5 flex items-center justify-center gap-3">
                     <button
@@ -444,7 +498,7 @@ export default function App() {
                     </button>
                   </div>
                 </motion.div>
-              ) : (
+              ) : filteredTopics.length > 0 ? (
                 <div className="border-t border-[#141413]">
                   {HANDBOOK_PARTS.map((part, partIdx) => {
                     const topicsInPart = groupedFilteredTopics[part.id];
@@ -528,8 +582,10 @@ export default function App() {
                                   isSaved={savedTopics.has(topic.id)}
                                   isHighlighted={highlightedTopicId === topic.id}
                                   expandedSteps={expandedSteps}
+                                  savedFormulas={savedFormulas}
                                   onToggleExpand={handleToggleTopic}
                                   onToggleSave={handleToggleSave}
+                                  onToggleSaveFormula={handleToggleSaveFormula}
                                   onToggleStep={handleToggleStep}
                                   onSetExampleSteps={handleSetExampleSteps}
                                 />
@@ -541,7 +597,7 @@ export default function App() {
                     );
                   })}
                 </div>
-              )}
+              ) : null}
 
               {/* Bagian 5: Alur Berpikir Cepat (collapsible just like Bagian 01-04) */}
               {scope === 'all' && query.trim() === '' && (

@@ -134,8 +134,8 @@ export const TRIAGE_OPTIONS: TriageOption[] = [
     id: 'pangkat-trigonometri',
     stepOrder: 4,
     category: 'bentuk',
-    symptomTitle: 'Perkalian / pangkat $\\sin$–$\\cos$, $\\tan$–$\\sec$, atau beda sudut',
-    symptomLatex: '\\int \\sin^m x \\cos^n x\\,dx',
+    symptomTitle: 'Perkalian / pangkat $\\sin$–$\\cos$, $\\tan$–$\\sec$, $\\cot$–$\\csc$, atau beda sudut',
+    symptomLatex: '\\int \\sin^m x \\cos^n x\\,dx \\;|\\; \\int \\cot^m x \\csc^n x\\,dx',
     recommendationNote: 'Cek pangkat ganjil/genap untuk memilih sisihkan $du$ atau rumus setengah sudut.',
     targetTopicId: 'integral-trigonometri',
     targetMethodLabel: '2.3 Integral Fungsi Trigonometri',
@@ -395,13 +395,13 @@ export const TRIAGE_WIZARD_STEPS: Record<
       },
       {
         id: 'w4-trig',
-        label: 'Perkalian atau pangkat fungsi trigonometri ($\\sin$–$\\cos$, $\\tan$–$\\sec$, atau beda sudut)',
-        exampleLatex: '\\int \\sin^3 x \\cos^2 x\\,dx \\;\\text{ atau }\\; \\int \\sin^2 x\\,dx',
+        label: 'Perkalian atau pangkat fungsi trigonometri ($\\sin$–$\\cos$, $\\tan$–$\\sec$, $\\cot$–$\\csc$, atau beda sudut)',
+        exampleLatex: '\\int \\sin^3 x \\cos^2 x\\,dx \\;\\text{ atau }\\; \\int \\cot^2 x \\csc^4 x\\,dx',
         recommendation: {
           targetTopicId: 'integral-trigonometri',
           targetMethodLabel: '2.3 Integral Fungsi Trigonometri',
-          actionNote: 'Cek ganjil/genap pangkatnya: sisihkan satu faktor untuk $du$ jika ganjil, atau gunakan rumus setengah sudut jika semua genap.',
-          firstMove: 'Identifikasi apakah soal masuk Tipe A ($\\sin$–$\\cos$), Tipe B ($\\tan$–$\\sec$), atau Tipe C (beda sudut).',
+          actionNote: 'Cek ganjil/genap pangkatnya: sisihkan satu faktor untuk $du$ jika ganjil/sesuai pasangan, atau gunakan rumus setengah sudut jika semua genap.',
+          firstMove: 'Identifikasi apakah soal masuk Tipe A ($\\sin$–$\\cos$), Tipe B ($\\tan$–$\\sec$), Tipe C ($\\cot$–$\\csc$), atau Tipe D (beda sudut).',
         },
       },
       {

@@ -9,6 +9,8 @@ import {
   TRIAGE_WIZARD_STEPS,
 } from '../data/integralHandbook';
 import {
+  collectAllLookupFormulas,
+  filterSavedFormulas,
   filterTopics,
   filterTriageOptions,
   getDisclosureSummary,
@@ -36,6 +38,17 @@ test('every LaTeX formula and inline math expression compiles cleanly in KaTeX w
       proseFields.push({ loc: `${t.id}.class[${idx}].actionText`, text: c.actionText });
       if (c.conditionLatex) formulas.push({ loc: `${t.id}.class[${idx}].cond`, latex: c.conditionLatex });
       if (c.actionLatex) formulas.push({ loc: `${t.id}.class[${idx}].act`, latex: c.actionLatex });
+    });
+
+    (t.lookupTables ?? []).forEach((tb) => {
+      proseFields.push({ loc: `${t.id}.${tb.id}.title`, text: tb.title });
+      if (tb.subtitle) proseFields.push({ loc: `${t.id}.${tb.id}.subtitle`, text: tb.subtitle });
+      tb.rows.forEach((r) => {
+        if (r.label) proseFields.push({ loc: `${t.id}.${tb.id}.${r.id}.label`, text: r.label });
+        if (r.note) proseFields.push({ loc: `${t.id}.${tb.id}.${r.id}.note`, text: r.note });
+        formulas.push({ loc: `${t.id}.${tb.id}.${r.id}.in`, latex: r.inputLatex });
+        formulas.push({ loc: `${t.id}.${tb.id}.${r.id}.out`, latex: r.outputLatex });
+      });
     });
 
     t.examples.forEach((ex) => {
@@ -131,7 +144,11 @@ test('handbook covers all 4 parts with complete 3-level disclosure content', () 
   for (const topic of ALL_TOPICS) {
     assert.ok(topic.patternCue.length > 10, `Topic ${topic.id} needs a concise Level 1 pattern cue`);
     assert.ok(topic.canonicalLatex.length > 2, `Topic ${topic.id} needs a canonical formula`);
-    assert.ok(topic.classifications.length >= 2, `Topic ${topic.id} needs Level 2 classifications`);
+    const hasLookupTable = Boolean(topic.lookupTables && topic.lookupTables.some((tb) => tb.rows.length >= 2));
+    assert.ok(
+      topic.classifications.length >= 2 || hasLookupTable,
+      `Topic ${topic.id} needs Level 2 classifications or lookupTables`
+    );
     assert.ok(topic.examples.length >= 1, `Topic ${topic.id} needs at least one worked example`);
     for (const example of topic.examples) {
       assert.ok(example.steps.length >= 2, `Example ${example.id} needs at least 2 steps`);
@@ -141,6 +158,62 @@ test('handbook covers all 4 parts with complete 3-level disclosure content', () 
       }
     }
   }
+});
+
+test('lookup tables have globally unique formula IDs, complete basic/cot-csc coverage, and support saving + search', () => {
+  const allFormulas = collectAllLookupFormulas(ALL_TOPICS);
+  assert.ok(allFormulas.length >= 70, `Expected 70+ lookup formulas across handbook, got ${allFormulas.length}`);
+
+  const uniqueIds = new Set(allFormulas.map((f) => f.row.id));
+  assert.equal(uniqueIds.size, allFormulas.length, 'Every lookup formula row ID must be globally unique');
+
+  // Verify Bagian 1.1 has complete basic trig (including cot & csc) and hyperbolic formulas
+  const dasarTopic = ALL_TOPICS.find((t) => t.id === 'rumus-dasar');
+  assert.ok(dasarTopic?.lookupTables?.[0]);
+  const dasarIds = new Set(dasarTopic.lookupTables[0].rows.map((r) => r.id));
+  for (const requiredId of [
+    'f-dasar-sin',
+    'f-dasar-cos',
+    'f-dasar-tan',
+    'f-dasar-cot',
+    'f-dasar-sec',
+    'f-dasar-csc',
+    'f-dasar-arctan',
+    'f-dasar-arcsin',
+    'f-dasar-sinh',
+  ]) {
+    assert.equal(dasarIds.has(requiredId), true, `Missing basic formula ${requiredId}`);
+  }
+
+  // Verify Bagian 2.3 covers cot-csc strategies (C1, C2, C3) AND worked examples
+  const trigTopic = ALL_TOPICS.find((t) => t.id === 'integral-trigonometri');
+  assert.ok(trigTopic?.lookupTables?.[0]);
+  const trigIds = new Set(trigTopic.lookupTables[0].rows.map((r) => r.id));
+  for (const requiredId of ['f-trig-c1-csc', 'f-trig-c2-cot', 'f-trig-c3-siklik']) {
+    assert.equal(trigIds.has(requiredId), true, `Missing cot-csc strategy row ${requiredId}`);
+  }
+  assert.ok(
+    trigTopic.examples.some((ex) => ex.problemLatex.includes('\\cot') && ex.problemLatex.includes('\\csc')),
+    'Topic 2.3 must include at least one worked example for cot-csc'
+  );
+
+  // Verify search matches lookup table entries (e.g. "csc", "sinh")
+  const cscTopics = filterTopics(ALL_TOPICS, { query: 'csc', scope: 'all', savedIds: new Set() });
+  assert.ok(cscTopics.some((t) => t.id === 'rumus-dasar'));
+  assert.ok(cscTopics.some((t) => t.id === 'integral-trigonometri'));
+
+  // Verify per-formula saving & filtering
+  const savedSet = new Set(['f-dasar-sin', 'f-trig-c1-csc']);
+  const allSaved = filterSavedFormulas(allFormulas, savedSet, '');
+  assert.deepEqual(
+    allSaved.map((f) => f.row.id),
+    ['f-dasar-sin', 'f-trig-c1-csc']
+  );
+  const filteredSaved = filterSavedFormulas(allFormulas, savedSet, 'cot');
+  assert.deepEqual(
+    filteredSaved.map((f) => f.row.id),
+    ['f-trig-c1-csc']
+  );
 });
 
 test('every triage option and step-by-step wizard route points to valid topics covering all 18 methods', () => {
