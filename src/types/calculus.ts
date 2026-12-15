@@ -1,6 +1,11 @@
 export type PartId = 'bagian-1' | 'bagian-2' | 'bagian-3' | 'bagian-4';
 
-export type DiagramKind = 'trig-triangles' | 'area-slices' | 'volume-methods';
+export type DiagramKind =
+  | 'trig-triangles'
+  | 'area-slices'
+  | 'volume-methods'
+  | 'arc-length'
+  | 'surface-area';
 
 export interface SolutionStep {
   id: string;

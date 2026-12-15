@@ -542,6 +542,7 @@ export const PART_3_AND_4_TOPICS: TopicEntry[] = [
         actionText: 'Pakai ini jika $f\'(x)$ memiliki asimtot vertikal (tak hingga) di dalam interval.',
       },
     ],
+    diagram: 'arc-length',
     examTip: 'Jika mendapat $(A - B)^2 + 1 = A^2 - 2AB + B^2 + 1$ dan ternyata $4AB = 1$, maka langsung berubah menjadi $(A + B)^2$!',
     examples: [
       {
@@ -601,6 +602,7 @@ export const PART_3_AND_4_TOPICS: TopicEntry[] = [
         actionText: 'Jarak titik pada kurva ke sumbu-$y$ adalah koordinat $x$.',
       },
     ],
+    diagram: 'surface-area',
     examples: [
       {
         id: 'ex-surf-1',
