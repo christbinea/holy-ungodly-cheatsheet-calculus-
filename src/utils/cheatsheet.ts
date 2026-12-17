@@ -41,6 +41,7 @@ export function buildTopicSearchCorpus(topic: TopicEntry): string {
     topic.canonicalLatex,
     ...topic.keywords,
     ...topic.recognitionCues,
+    ...(topic.universalSteps ?? []).flatMap((st) => [st.title, st.detail]),
     ...topic.classifications.flatMap((c) => [
       c.caseLabel,
       c.conditionText ?? '',

@@ -65,6 +65,11 @@ export interface LookupTable {
   rows: LookupFormulaRow[];
 }
 
+export interface UniversalStep {
+  title: string;
+  detail: string;
+}
+
 export interface TopicEntry {
   id: string;
   code: string;
@@ -79,6 +84,8 @@ export interface TopicEntry {
   keywords: string[];
   /** Level 2: Concise recognition criteria */
   recognitionCues: string[];
+  /** Level 2: Optional universal step-by-step solving playbook (e.g. for Bagian 04 applications) */
+  universalSteps?: UniversalStep[];
   /** Level 2: Core rules, sub-cases, or formula list (optional when lookupTables replaces it) */
   classifications: ClassificationRow[];
   /** Level 2: Structured scannable lookup table(s) where each formula row can be saved */

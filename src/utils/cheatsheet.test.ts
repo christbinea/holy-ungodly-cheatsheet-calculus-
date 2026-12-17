@@ -33,6 +33,11 @@ test('every LaTeX formula and inline math expression compiles cleanly in KaTeX w
       proseFields.push({ loc: `${t.id}.recognitionCues[${idx}]`, text: cue });
     });
 
+    (t.universalSteps ?? []).forEach((step, idx) => {
+      proseFields.push({ loc: `${t.id}.universalSteps[${idx}].title`, text: step.title });
+      proseFields.push({ loc: `${t.id}.universalSteps[${idx}].detail`, text: step.detail });
+    });
+
     t.classifications.forEach((c, idx) => {
       proseFields.push({ loc: `${t.id}.class[${idx}].label`, text: c.caseLabel });
       proseFields.push({ loc: `${t.id}.class[${idx}].actionText`, text: c.actionText });
@@ -40,10 +45,15 @@ test('every LaTeX formula and inline math expression compiles cleanly in KaTeX w
       if (c.actionLatex) formulas.push({ loc: `${t.id}.class[${idx}].act`, latex: c.actionLatex });
     });
 
+    if (t.shortSubtitle) {
+      assert.equal(t.shortSubtitle.includes('$'), false, `Plain-text shortSubtitle contains '$' at ${t.id}`);
+    }
     (t.lookupTables ?? []).forEach((tb) => {
+      assert.equal(tb.title.includes('$'), false, `Plain-text table title contains '$' at ${t.id}.${tb.id}`);
       proseFields.push({ loc: `${t.id}.${tb.id}.title`, text: tb.title });
       if (tb.subtitle) proseFields.push({ loc: `${t.id}.${tb.id}.subtitle`, text: tb.subtitle });
       tb.rows.forEach((r) => {
+        if (r.group) assert.equal(r.group.includes('$'), false, `Plain-text group contains '$' at ${t.id}.${tb.id}.${r.id}`);
         if (r.label) proseFields.push({ loc: `${t.id}.${tb.id}.${r.id}.label`, text: r.label });
         if (r.note) proseFields.push({ loc: `${t.id}.${tb.id}.${r.id}.note`, text: r.note });
         formulas.push({ loc: `${t.id}.${tb.id}.${r.id}.in`, latex: r.inputLatex });
@@ -132,13 +142,13 @@ test('every LaTeX formula and inline math expression compiles cleanly in KaTeX w
 
 test('handbook covers all 4 parts with complete 3-level disclosure content', () => {
   assert.equal(HANDBOOK_PARTS.length, 4);
-  assert.equal(ALL_TOPICS.length, 18);
+  assert.equal(ALL_TOPICS.length, 19);
   assert.equal(ALL_TOPICS.some((t) => t.id === 'aplikasi-fisika'), false);
 
   const grouped = groupTopicsByPart(ALL_TOPICS);
   assert.equal(grouped['bagian-1'].length, 2);
   assert.equal(grouped['bagian-2'].length, 6);
-  assert.equal(grouped['bagian-3'].length, 6);
+  assert.equal(grouped['bagian-3'].length, 7);
   assert.equal(grouped['bagian-4'].length, 4);
 
   for (const topic of ALL_TOPICS) {
@@ -214,9 +224,47 @@ test('lookup tables have globally unique formula IDs, complete basic/cot-csc cov
     filteredSaved.map((f) => f.row.id),
     ['f-trig-c1-csc']
   );
+  // Verify audited coverage: 3.1 Riemann sigmas, 3.7 TNR, 4.1 Polar, 4.2 shifted axes, 4.3 parametric, 4.4 x=g(y) & parametric
+  const allIdSet = new Set(allFormulas.map((f) => f.row.id));
+  for (const requiredAuditedId of [
+    'f-dasar-ivp-1',
+    'f-usub-cerdik-kuadrat',
+    'f-pp-integrasi-kuadrat',
+    'f-sigma-c',
+    'f-sigma-i',
+    'f-sigma-i2',
+    'f-sigma-i3',
+    'f-tnr-rata',
+    'f-tnr-teorema',
+    'f-luas-polar-1',
+    'f-vol-washer-dy',
+    'f-vol-shell-dy',
+    'f-vol-geser-h',
+    'f-arc-param',
+    'f-arc-polar',
+    'f-surf-yx-x',
+    'f-surf-yx-y',
+    'f-surf-xy-y',
+    'f-surf-xy-x',
+    'f-surf-param-x',
+    'f-surf-param-y',
+    'f-surf-geser',
+    'f-surf-pappus',
+  ]) {
+    assert.equal(allIdSet.has(requiredAuditedId), true, `Missing audited formula ${requiredAuditedId}`);
+  }
+
+  // Verify every Bagian 04 topic has at least 4 universal solving steps
+  const part4Topics = ALL_TOPICS.filter((t) => t.partId === 'bagian-4');
+  for (const t of part4Topics) {
+    assert.ok(
+      t.universalSteps && t.universalSteps.length >= 4,
+      `Bagian 04 topic ${t.id} must define at least 4 universal solving steps`
+    );
+  }
 });
 
-test('every triage option and step-by-step wizard route points to valid topics covering all 18 methods', () => {
+test('every triage option and step-by-step wizard route points to valid topics covering all 19 methods', () => {
   const validIds = new Set(ALL_TOPICS.map((t) => t.id));
   assert.ok(TRIAGE_OPTIONS.length >= 10);
   for (const opt of TRIAGE_OPTIONS) {
@@ -246,7 +294,7 @@ test('every triage option and step-by-step wizard route points to valid topics c
       }
     }
   }
-  assert.equal(reachableTopics.size, ALL_TOPICS.length, 'Wizard should cover all 18 handbook topics');
+  assert.equal(reachableTopics.size, ALL_TOPICS.length, 'Wizard should cover all 19 handbook topics');
 });
 
 test('filterTopics matches Indonesian and mathematical keywords accurately', () => {
@@ -274,10 +322,8 @@ test('filterTopics matches Indonesian and mathematical keywords accurately', () 
     scope: 'bagian-3',
     savedIds: emptySaved,
   });
-  assert.deepEqual(
-    multiTokenMatches.map((t) => t.id),
-    ['simetri-genap-ganjil']
-  );
+  assert.ok(multiTokenMatches.some((t) => t.id === 'simetri-genap-ganjil'));
+  assert.ok(multiTokenMatches.some((t) => t.id === 'nilai-mutlak-piecewise'));
 
   const noMatches = filterTopics(ALL_TOPICS, {
     query: 'xyzzy-tidak-ada-123',

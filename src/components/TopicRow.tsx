@@ -185,6 +185,40 @@ export function TopicRow({
                 </ol>
               </div>
 
+              {/* 2A-2. Langkah Pengerjaan Universal (Numbered 2-Column Playbook) */}
+              {topic.universalSteps && topic.universalSteps.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <h4 className="text-xs font-semibold tracking-wide text-[#575652]">
+                      Langkah Pengerjaan Universal
+                    </h4>
+                    <span className="font-mono text-[11px] text-[#8A8982] tabular-nums">
+                      {topic.universalSteps.length} langkah
+                    </span>
+                  </div>
+                  <ol className="grid grid-cols-1 md:grid-cols-2 gap-px bg-[#E2E1DC] border border-[#E2E1DC] rounded-md overflow-hidden">
+                    {topic.universalSteps.map((step, idx) => (
+                      <li
+                        key={idx}
+                        className="bg-white px-4 py-3.5 flex items-start gap-3.5"
+                      >
+                        <span className="w-6 h-6 rounded-[4px] bg-[#141413] text-[#FCFCFB] font-mono text-[11px] font-semibold tabular-nums flex items-center justify-center shrink-0 mt-0.5">
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[13px] font-semibold text-[#141413] leading-snug">
+                            <RichMathText text={step.title} />
+                          </p>
+                          <p className="text-[12.5px] text-[#4A4945] leading-relaxed mt-1">
+                            <RichMathText text={step.detail} />
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+
               {/* 2B. Klasifikasi & Rumus Inti (when not superseded by Lookup Tables) */}
               {topic.classifications.length > 0 && (
                 <div className="space-y-2">
