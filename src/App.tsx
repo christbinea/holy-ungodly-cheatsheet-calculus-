@@ -9,11 +9,19 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ALL_TOPICS, HANDBOOK_PARTS } from './data/integralHandbook';
+import { ALL_PRACTICE_QUESTIONS, SIMULATION_MODULES } from './data/practiceBank';
 import type { PartId } from './types/calculus';
+import type {
+  AppMode,
+  PracticeSessionState,
+  SimulationSessionState,
+} from './types/practice';
 import { SavedFormulasPanel } from './components/FormulaLookupTable';
 import { IndexRail } from './components/IndexRail';
+import { PracticeView } from './components/PracticeView';
 import { QuickFlowSection } from './components/QuickFlowSection';
 import { RichMathText } from './components/RichMathText';
+import { SimulationView } from './components/SimulationView';
 import { TopBar } from './components/TopBar';
 import { TopicRow } from './components/TopicRow';
 import { TriageDrawer } from './components/TriageDrawer';
@@ -27,6 +35,7 @@ import {
   toggleSetItem,
   type FilterScope,
 } from './utils/cheatsheet';
+import { parseSimulationSession } from './utils/practice';
 import {
   ACCORDION_TRANSITION,
   ACCORDION_VARIANTS,
@@ -36,6 +45,10 @@ import {
 
 const STORAGE_KEY = 'holy-cheatsheet-calculus:saved-topics:v1';
 const FORMULA_STORAGE_KEY = 'holy-cheatsheet-calculus:saved-formulas:v1';
+const PRACTICE_STORAGE_KEY = 'holy-cheatsheet-calculus:practice-completed:v1';
+const FLAGGED_STORAGE_KEY = 'holy-cheatsheet-calculus:practice-flagged:v1';
+const SIM_STORAGE_KEY = 'holy-cheatsheet-calculus:sim-completed:v1';
+const SIM_SESSION_STORAGE_KEY = 'holy-cheatsheet-calculus:sim-session:v1';
 
 const PART_IDS = new Set<string>(HANDBOOK_PARTS.map((p) => p.id));
 
@@ -58,6 +71,16 @@ export default function App() {
     return map;
   }, []);
 
+  const validQuestionIds = useMemo(
+    () => new Set(ALL_PRACTICE_QUESTIONS.map((q) => q.id)),
+    []
+  );
+  const validSimulationIds = useMemo(
+    () => new Set(SIMULATION_MODULES.map((m) => m.id)),
+    []
+  );
+
+  const [activeMode, setActiveMode] = useState<AppMode>('materi');
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<FilterScope>('all');
   // Every Bagian starts collapsed so the initial view is maximally compact
@@ -79,6 +102,43 @@ export default function App() {
       return new Set();
     }
   });
+  const [completedQuestions, setCompletedQuestions] = useState<Set<string>>(() => {
+    try {
+      return parseSavedTopicIds(window.localStorage.getItem(PRACTICE_STORAGE_KEY), validQuestionIds);
+    } catch {
+      return new Set();
+    }
+  });
+  const [flaggedQuestions, setFlaggedQuestions] = useState<Set<string>>(() => {
+    try {
+      return parseSavedTopicIds(window.localStorage.getItem(FLAGGED_STORAGE_KEY), validQuestionIds);
+    } catch {
+      return new Set();
+    }
+  });
+  const [completedSimulations, setCompletedSimulations] = useState<Set<string>>(() => {
+    try {
+      return parseSavedTopicIds(window.localStorage.getItem(SIM_STORAGE_KEY), validSimulationIds);
+    } catch {
+      return new Set();
+    }
+  });
+  const [practiceSession, setPracticeSession] = useState<PracticeSessionState>({
+    target: null,
+    currentIndex: 0,
+  });
+  const [simulationSession, setSimulationSession] = useState<SimulationSessionState | null>(() => {
+    try {
+      return parseSimulationSession(
+        window.localStorage.getItem(SIM_SESSION_STORAGE_KEY),
+        SIMULATION_MODULES,
+        validQuestionIds
+      );
+    } catch {
+      return null;
+    }
+  });
+  const [showingSimPicker, setShowingSimPicker] = useState<boolean>(false);
   const [triageOpen, setTriageOpen] = useState(false);
   const [highlightedTopicId, setHighlightedTopicId] = useState<string | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
@@ -100,6 +160,64 @@ export default function App() {
       // Ignore storage quota errors in restricted environments
     }
   }, [savedFormulas]);
+
+  // Persist completed practice questions to localStorage
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(PRACTICE_STORAGE_KEY, JSON.stringify([...completedQuestions]));
+    } catch {
+      // Ignore storage quota errors in restricted environments
+    }
+  }, [completedQuestions]);
+
+  // Persist flagged practice questions to localStorage
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(FLAGGED_STORAGE_KEY, JSON.stringify([...flaggedQuestions]));
+    } catch {
+      // Ignore storage quota errors in restricted environments
+    }
+  }, [flaggedQuestions]);
+
+  // Persist completed UAS simulations to localStorage
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SIM_STORAGE_KEY, JSON.stringify([...completedSimulations]));
+    } catch {
+      // Ignore storage quota errors in restricted environments
+    }
+  }, [completedSimulations]);
+
+  // Persist active simulation session so switching tabs or reloading never resets it
+  useEffect(() => {
+    try {
+      if (simulationSession) {
+        window.localStorage.setItem(SIM_SESSION_STORAGE_KEY, JSON.stringify(simulationSession));
+      } else {
+        window.localStorage.removeItem(SIM_SESSION_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage quota errors in restricted environments
+    }
+  }, [simulationSession]);
+
+  // Keep simulation timer ticking cleanly in App even if user checks Materi/Latihan
+  const isSimTimerActive = Boolean(
+    simulationSession && simulationSession.isRunning && !simulationSession.isReviewMode
+  );
+  useEffect(() => {
+    if (!isSimTimerActive) return;
+    const id = window.setInterval(() => {
+      setSimulationSession((prev) => {
+        if (!prev || !prev.isRunning || prev.isReviewMode) return prev;
+        if (prev.secondsLeft <= 1) {
+          return { ...prev, secondsLeft: 0, isRunning: false };
+        }
+        return { ...prev, secondsLeft: prev.secondsLeft - 1 };
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [isSimTimerActive]);
 
   // Clear highlight timer on unmount
   useEffect(() => {
@@ -176,6 +294,27 @@ export default function App() {
     setSavedFormulas((prev) => toggleSetItem(prev, formulaId));
   };
 
+  const handleToggleQuestionDone = (questionId: string) => {
+    setCompletedQuestions((prev) => toggleSetItem(prev, questionId));
+  };
+
+  const handleToggleQuestionFlag = (questionId: string) => {
+    setFlaggedQuestions((prev) => toggleSetItem(prev, questionId));
+  };
+
+  const handleResetPracticeProgress = () => {
+    setCompletedQuestions(new Set());
+  };
+
+  const handleMarkSimulationCompleted = (moduleId: string) => {
+    setCompletedSimulations((prev) => {
+      if (prev.has(moduleId)) return prev;
+      const next = new Set(prev);
+      next.add(moduleId);
+      return next;
+    });
+  };
+
   const handleToggleStep = (stepId: string) => {
     setExpandedSteps((prev) => toggleSetItem(prev, stepId));
   };
@@ -243,6 +382,7 @@ export default function App() {
   };
 
   const handleJumpToTopic = (topicId: string) => {
+    setActiveMode('materi');
     setQuery('');
     setScope('all');
     const parentPart = topicToPartMap.get(topicId);
@@ -280,13 +420,43 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div id="top" className="min-h-screen bg-[#FCFCFB] text-[#141413]">
-        <TopBar onOpenTriage={() => setTriageOpen(true)} />
+        <TopBar
+          activeMode={activeMode}
+          onSelectMode={setActiveMode}
+          onOpenTriage={() => setTriageOpen(true)}
+          hasActiveSimulation={Boolean(simulationSession && !simulationSession.isReviewMode)}
+        />
 
         <main className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-5 pb-20">
           <h1 className="sr-only">Holy Cheatsheet Calculus</h1>
 
-          {/* Ultra-Compact Search & Filter Toolbar */}
-          <section className="pb-5 border-b border-[#E5E5E0]">
+          {activeMode === 'latihan' ? (
+            <PracticeView
+              session={practiceSession}
+              onChangeSession={setPracticeSession}
+              completedQuestions={completedQuestions}
+              flaggedQuestions={flaggedQuestions}
+              onToggleQuestionDone={handleToggleQuestionDone}
+              onToggleQuestionFlag={handleToggleQuestionFlag}
+              onResetProgress={handleResetPracticeProgress}
+            />
+          ) : activeMode === 'simulasi' ? (
+            <SimulationView
+              session={simulationSession}
+              showingPicker={showingSimPicker}
+              onSetShowingPicker={setShowingSimPicker}
+              onUpdateSession={setSimulationSession}
+              completedQuestions={completedQuestions}
+              flaggedQuestions={flaggedQuestions}
+              completedSimulations={completedSimulations}
+              onToggleQuestionDone={handleToggleQuestionDone}
+              onToggleQuestionFlag={handleToggleQuestionFlag}
+              onMarkSimulationCompleted={handleMarkSimulationCompleted}
+            />
+          ) : (
+            <>
+              {/* Ultra-Compact Search & Filter Toolbar */}
+              <section className="pb-5 border-b border-[#E5E5E0]">
             <div className="flex flex-col sm:flex-row sm:items-center gap-3">
               {/* Instant Search */}
               <div className="relative flex-1 max-w-md">
@@ -610,13 +780,21 @@ export default function App() {
               )}
             </div>
           </div>
+            </>
+          )}
         </main>
 
         {/* Quiet Editorial Footer */}
         <footer className="border-t border-[#E5E5E0] py-6">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-[#76756F]">
-            <span>Holy Cheatsheet Calculus · Buku Petunjuk Integral Kalkulus</span>
-            <span>Klik bagian untuk daftar metode · Klik metode untuk detail · Klik langkah untuk bedah aljabar</span>
+            <span>Holy Cheatsheet Calculus · Buku Petunjuk &amp; Bank Soal Kalkulus 1</span>
+            <span>
+              {activeMode === 'latihan'
+                ? '15 Materi · 78 Soal Bank UAS & Kuis dengan Solusi'
+                : activeMode === 'simulasi'
+                ? '5 Paket UAS (2020/2021–2025/2026) · Latihan di Kertas'
+                : 'Klik bagian untuk daftar metode · Klik metode untuk detail · Klik langkah untuk bedah aljabar'}
+            </span>
           </div>
         </footer>
 
